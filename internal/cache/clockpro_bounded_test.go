@@ -104,3 +104,15 @@ func BenchmarkColdHandCrowded(b *testing.B) {
 		})
 	}
 }
+
+func TestColdHandDoesNotEvictWithoutPressure(t *testing.T) {
+	c, s := crowdedShard(t, 1024)
+	defer c.Unref()
+	s.maxSize += 32
+	s.coldPasses = coldScanLimit
+	s.runHandCold(s.countCold, s.sizeCold)
+	require.EqualValues(t, 1024*32, s.Size())
+	require.EqualValues(t, 1023, s.countHot)
+	require.Zero(t, s.countTest)
+	s.checkConsistency()
+}

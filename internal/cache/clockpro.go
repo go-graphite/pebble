@@ -539,6 +539,12 @@ func (c *shard) runHandCold(countColdDebug, sizeColdDebug int64) {
 	if e.ptype != etCold && c.coldPasses >= coldScanLimit {
 		switch e.ptype {
 		case etHot:
+			// The test hand can call us while cleaning history, after enough
+			// resident bytes have already been freed. Do not select an extra
+			// hot victim in that case.
+			if c.sizeHot+c.sizeCold < c.targetSize() {
+				break
+			}
 			// A sparse cold population must not make every insertion walk the
 			// resident hot ring. Demote this entry in place, rather than scan for
 			// a different victim. The scan budget replaces its second chance.
@@ -557,7 +563,7 @@ func (c *shard) runHandCold(countColdDebug, sizeColdDebug int64) {
 			e = nil
 		}
 	}
-	if e != nil && e.ptype != etCold {
+	if e != nil && e.ptype != etCold && c.coldPasses < coldScanLimit {
 		c.coldPasses++
 	}
 	if e != nil && e.ptype == etCold {
